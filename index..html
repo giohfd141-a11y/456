@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>저축형 구독 관리 프로토타입</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <style>
+    :root {
+      /* 라이트 모드 색상 팔레트 */
+      --bg: #f8fafc;          /* 앱 배경 (아주 연한 회색) */
+      --card-bg: #ffffff;     /* 카드 배경 (흰색) */
+      --accent: #0ea5e9;      /* 포인트 컬러 (Sky Blue 500) */
+      --accent-gradient: linear-gradient(135deg, #0ea5e9, #6366f1);
+      --danger: #ef4444;
+      --success: #22c55e;
+      --text-main: #0f172a;   /* 메인 텍스트 (진한 남색) */
+      --muted: #64748b;       /* 보조 텍스트 (회색) */
+      --border: #e2e8f0;      /* 테두리 (연한 회색) */
+      --input-bg: #ffffff;
+      --hover-bg: #f1f5f9;
+      
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --nav-height: 60px;
+      --safe-area-bottom: env(safe-area-inset-bottom, 20px);
+      --app-width: 420px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    /* 데스크탑 배경 (앱 밖의 공간) - 구분을 위해 어두운 회색 */
+    html {
+      background-color: #cbd5e1;
+      height: 100%;
+    }
+
+    body {
+      margin: 0 auto;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: calc(var(--nav-height) + var(--safe-area-bottom) + 20px);
+      overflow-x: hidden;
+      
+      max-width: var(--app-width);
+      border-left: 1px solid #cbd5e1;
+      border-right: 1px solid #cbd5e1;
+      box-shadow: 0 0 50px rgba(0,0,0,0.1); /* 그림자 부드럽게 */
+      position: relative;
+    }
+
+    /* 상단 헤더 */
+    header {
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.9); /* 반투명 흰색 */
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    header h1 span.logo-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-gradient);
+      box-shadow: 0 0 12px rgba(14, 165, 233, 0.4);
+    }
+
+    header .subtitle {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    /* 메인 컨텐츠 영역 */
+    main {
+      padding: 16px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 하단 네비게이션 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0; 
+      right: 0;
+      margin: 0 auto;
+      max-width: var(--app-width);
+      
+      height: calc(var(--nav-height) + var(--safe-area-bottom));
+      background: rgba(255, 255, 255, 0.95); /* 흰색 배경 */
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      border-left: 1px solid #cbd5e1;
+      border-right: 1px solid #cbd5e1;
+      
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      padding-top: 8px;
+      padding-bottom: var(--safe-area-bottom);
+      z-index: 100;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: #94a3b8; /* 비활성 색상 */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      width: 60px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .nav-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+    
+    .nav-btn.active svg {
+      stroke: var(--accent);
+    }
+
+    /* 카드 스타일 */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); /* 부드러운 그림자 */
+      border: 1px solid var(--border);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    .muted-text {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Input Field */
+    .input-group {
+      margin-bottom: 12px;
+    }
+    .input-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+      display: block;
+    }
+    .input-field {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.1);
+    }
+    .input-field::placeholder {
+      color: #cbd5e1;
+    }
+
+    /* KPI 그리드 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .kpi-card {
+      background: #f8fafc; /* 아주 연한 회색 */
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    
+    .kpi-card.full-width {
+      grid-column: span 2;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 500; }
+    .kpi-value { font-size: 22px; font-weight: 800; color: var(--text-main); letter-spacing: -0.5px; }
+    .kpi-sub { font-size: 11px; margin-top: 4px; font-weight: 500; }
+    .kpi-sub.good { color: var(--success); }
+    .kpi-sub.danger { color: var(--danger); }
+
+    /* 버튼 */
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+      background: #f1f5f9;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn.primary {
+      background: var(--accent-gradient);
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
+      color: #fff;
+    }
+    
+    .btn.outline {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+    }
+    
+    .btn.danger-light {
+        background: #fef2f2;
+        color: var(--danger);
+        border: 1px solid #fecaca;
+    }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+
+    /* 차트 바 */
+    .chart-row { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .chart-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .chart-label { width: 70px; color: var(--muted); flex-shrink: 0; font-weight: 500; }
+    .chart-track {
+      flex: 1;
+      height: 8px;
+      background: #f1f5f9;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    .chart-fill {
+      height: 100%;
+      background: var(--accent-gradient);
+      border-radius: 10px;
+    }
+    .chart-value { width: 60px; text-align: right; font-weight: 600; font-size: 12px; color: var(--text-main); }
+
+    /* 비율 바 (고정비/변동비) */
+    .ratio-bar {
+      display: flex;
+      height: 12px;
+      width: 100%;
+      background: #f1f5f9;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .ratio-fixed {
+      background: var(--accent);
+      height: 100%;
+      transition: width 0.5s ease-out;
+    }
+    .ratio-variable {
+      background: #cbd5e1; /* 회색 */
+      height: 100%;
+      flex: 1;
+    }
+
+    /* 탭 콘텐츠 전환 애니메이션 */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease-out;
+    }
+    .tab-content.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* [구독 관리] 리스트 & 상세 화면 전환 */
+    .manage-container {
+      position: relative;
+      overflow: hidden;
+      min-height: 70vh;
+    }
+    
+    .view-list {
+      width: 100%;
+      transition: transform 0.3s ease;
+    }
+    
+    .view-detail {
+      position: fixed;
+      top: 0; 
+      left: 0;
+      right: 0;
+      margin: 0 auto;
+      max-width: var(--app-width);
+
+      height: 100%;
+      background: #f8fafc; /* 배경색 통일 */
+      z-index: 200;
+      padding: 16px;
+      padding-bottom: 100px;
+      overflow-y: auto;
+      
+      transform: translateX(100%);
+      visibility: hidden; 
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.3s;
+      
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #cbd5e1;
+      border-right: 1px solid #cbd5e1;
+    }
+
+    .view-detail.active {
+      transform: translateX(0);
+      visibility: visible;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
+    }
+    
+    /* 가상 브라우저 스타일 */
+    .view-external {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      margin: 0 auto;
+      max-width: var(--app-width);
+      height: 100%;
+      background: #ffffff;
+      z-index: 300;
+      color: var(--text-main);
+      
+      transform: translateY(100%);
+      visibility: hidden;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.3s;
+      
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #cbd5e1;
+      border-right: 1px solid #cbd5e1;
+    }
+    
+    .view-external.active {
+        transform: translateY(0);
+        visibility: visible;
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
+    }
+    
+    .browser-header {
+        background: #f8fafc;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .browser-url {
+        flex: 1;
+        background: #e2e8f0;
+        margin: 0 12px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        text-align: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 16px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* 구독 리스트 아이템 */
+    .sub-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .sub-item:last-child { border-bottom: none; }
+    .sub-item:hover { background: rgba(0,0,0,0.02); }
+    
+    .sub-icon {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      margin-right: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .sub-info { flex: 1; }
+    .sub-name { font-weight: 700; font-size: 15px; margin-bottom: 3px; color: var(--text-main); }
+    .sub-cat { font-size: 12px; color: var(--muted); }
+    .sub-price { font-weight: 700; font-size: 15px; color: var(--text-main); }
+
+    .tag {
+      font-size: 10px; padding: 3px 8px; border-radius: 6px;
+      margin-left: 6px; vertical-align: middle;
+      font-weight: 600;
+    }
+    .tag.red { background: #fef2f2; color: #ef4444; border: 1px solid #fee2e2; }
+    .tag.green { background: #f0fdf4; color: #22c55e; border: 1px solid #dcfce7; }
+
+    /* 필터 스크롤 영역 */
+    .filter-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .filter-scroll::-webkit-scrollbar { display: none; }
+    
+    .chip {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 500;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .chip.active {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0284c7;
+      font-weight: 700;
+    }
+    
+    /* 토스트 메시지 */
+    .toast {
+        position: fixed;
+        bottom: 90px;
+        left: 50%;
+        transform: translateX(-50%) translateY(20px);
+        background: #0f172a; /* 토스트는 어둡게 유지하여 대비 */
+        color: #fff;
+        padding: 12px 24px;
+        border-radius: 30px;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        z-index: 300;
+        opacity: 0;
+        pointer-events: none;
+        transition: all 0.3s ease;
+        white-space: nowrap;
+        max-width: 90%;
+    }
+    .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <span class="logo-dot"></span>
+    정민성님, 안녕하세요!
+  </h1>
+  <div class="subtitle">방치된 구독 정리하고 저축 시작하기</div>
+</header>
+
+<main>
+  <!-- HOME TAB -->
+  <div id="tab-home" class="tab-content active">
+    <div class="card">
+      <div class="section-label">이번 달 요약</div>
+      <div class="section-title">새는 돈 <span style="color:var(--accent);">STOP!</span><br>지금 바로 확인하세요</div>
+      
+      <div class="kpi-grid">
+        <div class="kpi-card full-width">
+          <div class="kpi-label">총 구독 지출 (월)</div>
+          <div class="kpi-value" id="home-total-spend">0원</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">절약 가능 금액</div>
+          <!-- 절약 금액 표시 (0원이면 칭찬 메시지) -->
+          <div class="kpi-value" id="home-saving" style="color:var(--accent);">0원</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">방치 구독</div>
+          <div class="kpi-value" id="home-inactive">0개</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 목표 설정 카드 (지출 구조 분석으로 변경) -->
+    <div class="card">
+      <div class="section-label">재정 분석</div>
+      <div class="section-title">내 지출 구조 분석</div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
+        <div class="input-group">
+          <label class="input-label">이번 달 총 예산 (생활비 포함)</label>
+          <input type="number" id="input-budget" class="input-field" placeholder="예: 1500000">
+        </div>
+        <div class="input-group">
+          <label class="input-label">월 저축 목표</label>
+          <input type="number" id="input-goal" class="input-field" placeholder="예: 500000">
+        </div>
+      </div>
+      <button class="btn" onclick="applyGoals()">분석 시작하기</button>
+      
+      <!-- 분석 결과 표시 영역 (기본 숨김) -->
+      <div id="goal-result" style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); display:none; animation: fadeIn 0.3s ease;">
+        <div style="font-size:14px; margin-bottom:10px;">
+          <span style="font-weight:700; color:var(--text-main);">고정비(구독) 비중</span>
+          <span id="res-fixed-ratio" style="float:right; font-weight:700; color:var(--accent);">0%</span>
+        </div>
+        
+        <!-- 비율 바 -->
+        <div class="ratio-bar">
+            <div id="bar-fixed" class="ratio-fixed" style="width: 0%;"></div>
+            <div class="ratio-variable"></div>
+        </div>
+        
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:16px;">
+            <span id="res-fixed-amt">고정비: 0원</span>
+            <span id="res-variable-amt">변동비(생활비): 0원</span>
+        </div>
+
+        <div style="font-size:14px; display:flex; flex-direction:column; gap:4px;">
+          <div id="res-goal-pct" style="font-size:13px; color:#0c4a6e; background:#e0f2fe; padding:12px; border-radius:10px; margin-top:4px;">
+            <!-- JS Insert -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">지출 분석</div>
+      <div class="section-title">카테고리별 지출</div>
+      <div class="chart-row" id="home-chart">
+        <!-- JS Insert -->
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" onclick="switchTab('manage')">
+        <span>구독 정리하러 가기</span>
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MANAGE TAB -->
+  <div id="tab-manage" class="tab-content">
+    <div class="manage-container">
+      <!-- 리스트 뷰 -->
+      <div id="view-list" class="view-list">
+        <div class="section-title" style="margin-top:10px;">내 구독 목록 <span id="list-count" style="font-size:14px; color:var(--muted); font-weight:400;">0개</span></div>
+        
+        <!-- 필터 -->
+        <div class="filter-scroll">
+            <button class="chip active" data-filter="all">전체</button>
+            <button class="chip" data-filter="inactive">방치 의심</button>
+            <button class="chip" data-filter="high-price">고액 순</button>
+            <button class="chip" data-filter="AI">AI 서비스</button>
+            <button class="chip" data-filter="OTT">OTT</button>
+        </div>
+
+        <div class="card" style="padding: 0 16px;">
+          <div id="subscription-list">
+            <!-- JS List Items -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 상세 뷰 (오버레이) -->
+      <div id="view-detail" class="view-detail">
+        <button class="back-btn" onclick="closeDetail()">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            목록으로
+        </button>
+        
+        <div id="detail-content">
+            <!-- JS Detail Content -->
+        </div>
+      </div>
+      
+      <!-- 가상 브라우저 뷰 -->
+      <div id="view-external" class="view-external">
+          <div class="browser-header">
+              <div style="font-weight:600; font-size:12px; color:#333;">Browser</div>
+              <div class="browser-url">
+                  <svg width="10" height="10" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                  <span id="external-url">https://service.com/settings</span>
+              </div>
+              <button onclick="closeExternal()" style="border:none; background:none; color:#0ea5e9; font-weight:600; font-size:13px; cursor:pointer;">완료</button>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center;">
+              <div style="font-size:60px; margin-bottom:10px;">🔧</div>
+              <h2 id="external-title" style="margin:0; font-size:20px; color:#0f172a;">서비스 이름</h2>
+              <p style="font-size:13px; color:#64748b; margin-top:8px;">구독 설정 및 해지 페이지</p>
+              
+              <div style="margin-top:40px; width:100%; padding:0 20px;">
+                  <button class="btn danger-light" onclick="alert('실제 서비스에서는 이 버튼을 통해 해지 절차가 진행됩니다.\n프로토타입에서는 앱으로 돌아가 [해지/변경 완료로 반영] 버튼을 눌러주세요.')">구독 해지 신청</button>
+                  <p style="font-size:11px; color:#94a3b8; margin-top:10px;">(실제 서비스 화면 시뮬레이션입니다)</p>
+              </div>
+          </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- REPORT TAB -->
+  <div id="tab-report" class="tab-content">
+    <div class="card">
+        <div class="section-label">월간 리포트</div>
+        <div class="section-title">이달의 절약 성과</div>
+        <div class="kpi-card" style="text-align:center; padding:30px 20px; background:linear-gradient(135deg, #e0f2fe, #f0fdf4); border:1px solid #bae6fd;">
+            <div style="font-size:13px; color:var(--muted); margin-bottom:8px;">정리하면 매달 모이는 돈</div>
+            <div class="kpi-value" id="report-total-saving" style="font-size:32px; color:var(--accent);">0원</div>
+            <div style="font-size:12px; margin-top:8px; opacity:0.8; color:#0f172a;">연간 약 <span id="report-yearly-saving">0원</span></div>
+        </div>
+    </div>
+
+    <!-- Category Insight Section -->
+    <div class="card" style="padding:20px; background:#f0f9ff; border-left:4px solid var(--accent); margin-top: 16px; margin-bottom: 20px;">
+        <div id="report-cat-insight" style="font-size:14px; color:#334155; line-height:1.5;">
+            <!-- JS inserts insight here -->
+        </div>
+    </div>
+
+    <div class="section-title" style="margin-top:24px; font-size:16px;">💡 낭비 줄이기 TOP 3</div>
+    <div id="report-waste-list">
+        <!-- JS Insert -->
+    </div>
+    
+    <div class="card" style="margin-top:20px;">
+        <div class="section-label">Action Plan</div>
+        <div style="font-size:14px; margin-top:8px; display:flex; gap:10px; align-items:flex-start;">
+            <div style="background:var(--accent); color:#fff; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0;">1</div>
+            <div><strong style="color:var(--text-main);">방치된 AI 구독 해지</strong><br><span class="muted-text">사용 빈도가 낮은 고가 구독을 우선 정리하세요.</span></div>
+        </div>
+        <div style="font-size:14px; margin-top:16px; display:flex; gap:10px; align-items:flex-start;">
+            <div style="background:var(--accent); color:#fff; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0;">2</div>
+            <div><strong style="color:var(--text-main);">절약액 자동이체</strong><br><span class="muted-text">아낀 돈을 저축 계좌로 바로 보내는 시스템을 만드세요.</span></div>
+        </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast" class="toast">반영되었습니다! 🎉</div>
+
+<!-- 하단 네비게이션 -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('home')" id="nav-home">
+    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+    홈
+  </button>
+  <button class="nav-btn" onclick="switchTab('manage')" id="nav-manage">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+    관리
+  </button>
+  <button class="nav-btn" onclick="switchTab('report')" id="nav-report">
+    <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+    리포트
+  </button>
+</nav>
+
+<script>
+  // -----------------------
+  // 카테고리 상수 및 데이터
+  // -----------------------
+  const CAT_LABEL = {
+    AI: "AI 서비스",
+    OTT: "OTT",
+    MUSIC: "음원",
+    PRODUCTIVITY: "생산성",
+    SHOPPING: "쇼핑"
+  };
+
+  const subscriptions = [
+    { id: 1, name: "ChatGPT Plus", price: 29700, lastUsed: 5, usage: 8, cat: "AI", icon: "🤖" },
+    { id: 2, name: "Claude Pro", price: 29700, lastUsed: 40, usage: 0, cat: "AI", icon: "🧠" },
+    { id: 3, name: "Netflix Premium", price: 17000, lastUsed: 25, usage: 3, cat: "OTT", icon: "🎬" },
+    { id: 4, name: "Spotify Duo", price: 12450, lastUsed: 3, usage: 20, cat: "MUSIC", icon: "🎵" },
+    { id: 5, name: "Notion Plus", price: 13000, lastUsed: 70, usage: 0, cat: "PRODUCTIVITY", icon: "📝" },
+    { id: 6, name: "YouTube Premium", price: 14900, lastUsed: 2, usage: 25, cat: "OTT", icon: "▶️" },
+    { id: 7, name: "Coupang Wow", price: 7890, lastUsed: 1, usage: 15, cat: "SHOPPING", icon: "📦" }
+  ];
+
+  function processData() {
+    subscriptions.forEach(s => {
+      // 초기화 로직 (한 번만 실행되도록 체크하거나, isResolved가 없는 경우에만)
+      if (typeof s.isResolved === 'undefined') s.isResolved = false;
+
+      s.inactive = s.lastUsed > 30 || s.usage === 0;
+      s.potentialSaving = s.inactive ? s.price : 0;
+      if (!s.inactive && s.usage < 5 && s.price > 10000) {
+        // 다운그레이드 추천 로직
+        s.potentialSaving = Math.floor(s.price * 0.4); 
+        s.action = "다운그레이드";
+      } else if (s.inactive) {
+        s.action = "해지";
+      } else {
+        s.action = "유지";
+      }
+    });
+  }
+  processData();
+
+  // -----------------------
+  // 탭 네비게이션
+  // -----------------------
+  function switchTab(tabId) {
+    // 탭 이동 시 상세 화면이 열려있다면 닫기 (초기화)
+    closeDetail();
+
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+
+    // Show selected
+    document.getElementById('tab-' + tabId).classList.add('active');
+    document.getElementById('nav-' + tabId).classList.add('active');
+
+    // Scroll to top
+    window.scrollTo(0,0);
+  }
+
+  // -----------------------
+  // 홈 화면 렌더링
+  // -----------------------
+  function renderHome() {
+    // 해결된 항목은 제외하고 계산
+    const activeSubs = subscriptions.filter(s => !s.isResolved);
+    
+    const total = activeSubs.reduce((sum, s) => sum + s.price, 0);
+    const saving = activeSubs.reduce((sum, s) => sum + s.potentialSaving, 0);
+    const inactiveCount = activeSubs.filter(s => s.inactive).length;
+
+    document.getElementById('home-total-spend').textContent = total.toLocaleString() + '원';
+    
+    // 절약 가능 금액 0원일 때 메시지 처리 (Empty State)
+    const savingEl = document.getElementById('home-saving');
+    if (saving === 0) {
+        savingEl.innerHTML = '0원 <div style="font-size:11px; color:var(--success); margin-top:4px;">이미 구독을 잘 관리하고 있어요 👏</div>';
+    } else {
+        savingEl.textContent = saving.toLocaleString() + '원';
+    }
+    
+    document.getElementById('home-inactive').textContent = inactiveCount + '개';
+
+    // Chart
+    const cats = {};
+    activeSubs.forEach(s => cats[s.cat] = (cats[s.cat] || 0) + s.price);
+    const maxVal = Math.max(...Object.values(cats), 1); // 0 방지
+
+    const chartHtml = Object.entries(cats).map(([cat, val]) => {
+      const pct = (val / maxVal) * 100;
+      return `
+        <div class="chart-bar">
+            <div class="chart-label">${CAT_LABEL[cat] || cat}</div>
+            <div class="chart-track">
+                <div class="chart-fill" style="width:${pct}%"></div>
+            </div>
+            <div class="chart-value">${val.toLocaleString()}</div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('home-chart').innerHTML = chartHtml || '<div class="muted-text">구독 지출 내역이 없습니다.</div>';
+  }
+
+  // -----------------------
+  // 목표 설정 로직 (지출 구조 분석)
+  // -----------------------
+  function applyGoals() {
+    // 해결된 항목 제외 (현재 활성화된 구독만 계산)
+    const activeSubs = subscriptions.filter(s => !s.isResolved);
+
+    // 입력값 가져오기
+    const budgetInput = document.getElementById('input-budget');
+    const goalInput = document.getElementById('input-goal');
+    
+    if (!budgetInput || !goalInput) return;
+
+    let totalBudget = parseInt(budgetInput.value);
+    const goal = parseInt(goalInput.value) || 0;
+    
+    // 현재 구독 지출 (고정비)
+    const subSpend = activeSubs.reduce((sum, s) => sum + s.price, 0);
+    const saving = activeSubs.reduce((sum, s) => sum + s.potentialSaving, 0);
+    
+    // 예산이 입력되지 않았거나, 구독료보다 적게 입력된 경우 (더미/보정)
+    if (isNaN(totalBudget) || totalBudget < subSpend) {
+        // 예산이 없으면 구독료 + 50만원 정도로 가정 (더미)
+        totalBudget = subSpend + 500000;
+        budgetInput.value = totalBudget; // 입력창에 자동 채움 (UX 옵션)
+    }
+    
+    // 변동비(생활비) = 총 예산 - 구독료(고정비)
+    const variableSpend = totalBudget - subSpend;
+    
+    // 비율 계산
+    const fixedRatio = Math.round((subSpend / totalBudget) * 100);
+    
+    // UI 업데이트 - 비율 바
+    document.getElementById('bar-fixed').style.width = `${fixedRatio}%`;
+    document.getElementById('res-fixed-ratio').textContent = `${fixedRatio}%`;
+    
+    // UI 업데이트 - 금액 텍스트
+    document.getElementById('res-fixed-amt').textContent = `고정비(구독): ${subSpend.toLocaleString()}원`;
+    document.getElementById('res-variable-amt').textContent = `남은 생활비: ${variableSpend.toLocaleString()}원`;
+
+    // 저축 목표 비교 메시지
+    const pctEl = document.getElementById('res-goal-pct');
+    if (pctEl) {
+        if (goal > 0) {
+            const pct = Math.round((saving / goal) * 100);
+            pctEl.innerHTML = `구독만 정리해도 저축 목표 <span style="font-weight:600;">${goal.toLocaleString()}원</span>의 <strong style="color:var(--accent); font-size:14px;">${pct}%</strong>를 달성할 수 있어요!`;
+        } else {
+            pctEl.innerHTML = '<span class="muted-text">저축 목표를 입력하면 달성률을 확인할 수 있습니다.</span>';
+        }
+    }
+
+    // 결과 표시
+    const resultDiv = document.getElementById('goal-result');
+    if (resultDiv) resultDiv.style.display = 'block';
+  }
+
+  // -----------------------
+  // 관리 화면 (리스트 & 상세)
+  // -----------------------
+  let currentFilter = 'all';
+
+  function renderList() {
+    const listEl = document.getElementById('subscription-list');
+    // 해결된 항목은 리스트에서 제외
+    let filtered = subscriptions.filter(s => !s.isResolved);
+
+    if (currentFilter === 'inactive') filtered = filtered.filter(s => s.inactive);
+    else if (currentFilter === 'high-price') filtered = [...filtered].sort((a,b) => b.price - a.price);
+    else if (currentFilter !== 'all') filtered = filtered.filter(s => s.cat === currentFilter || s.cat.includes(currentFilter));
+
+    document.getElementById('list-count').textContent = filtered.length + '개';
+
+    // 빈 상태 처리 (Empty State)
+    if (filtered.length === 0) {
+        listEl.innerHTML = `
+            <div style="text-align:center; padding:40px 20px;">
+                <div style="font-size:40px; margin-bottom:10px; opacity:0.5;">📭</div>
+                <div style="font-weight:600; color:var(--muted);">조건에 맞는 구독이 없습니다.</div>
+                <div style="font-size:12px; color:var(--muted); margin-top:4px;">다른 필터를 선택해보세요.</div>
+            </div>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map(s => `
+        <div class="sub-item" onclick="openDetail(${s.id})">
+            <div class="sub-icon">${s.icon}</div>
+            <div class="sub-info">
+                <div class="sub-name">${s.name} ${s.inactive ? '<span class="tag red">방치</span>' : ''}</div>
+                <div class="sub-cat">${CAT_LABEL[s.cat] || s.cat}</div>
+            </div>
+            <div class="sub-price">${s.price.toLocaleString()}원</div>
+        </div>
+    `).join('');
+  }
+
+  // 필터 칩 클릭 이벤트
+  document.querySelectorAll('.chip').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        e.target.classList.add('active');
+        currentFilter = e.target.dataset.filter;
+        renderList();
+    });
+  });
+
+  // 상세 뷰 열기
+  function openDetail(id) {
+    const s = subscriptions.find(x => x.id === id);
+    if (!s) return;
+
+    const detailEl = document.getElementById('detail-content');
+    
+    // 상세 내용 생성
+    const statusBadge = s.inactive ? '<span class="tag red" style="font-size:12px; padding:4px 8px;">🚫 방치 의심</span>' : '<span class="tag green" style="font-size:12px; padding:4px 8px;">✅ 활성 상태</span>';
+    
+    // 추천 액션에 따른 카드 생성
+    let actionCard = '';
+    if (s.action === '유지') {
+        actionCard = `
+           <div class="card" style="border:1px solid #dcfce7; background:#f0fdf4;">
+             <strong style="color:var(--success);">✅ 잘 사용하고 계시네요!</strong>
+             <p class="muted-text" style="margin-bottom:0;">사용 빈도가 높고 가격 대비 효율이 좋습니다.</p>
+           </div>`;
+    } else {
+        // 해지 또는 다운그레이드 추천 시
+        actionCard = `
+           <div class="card" style="border:1px solid #fee2e2; background:#fef2f2;">
+             <strong style="color:var(--danger);">⚠️ ${s.action}를 추천해요</strong>
+             <p class="muted-text" style="margin-bottom:10px;">이 구독을 정리하면 월 <strong>${s.potentialSaving.toLocaleString()}원</strong>을 아낄 수 있습니다.</p>
+             <div style="display:flex; flex-direction:column; gap:8px;">
+                 <button class="btn outline" onclick="openExternal('${s.name}')" style="font-size:13px; padding:10px; background:#fff;">지금 해지/변경하러 가기 &gt;</button>
+                 <button class="btn primary" onclick="resolveSubscription(${s.id})" style="font-size:13px; padding:10px;">해지/변경 완료로 반영</button>
+             </div>
+           </div>`;
+    }
+
+    detailEl.innerHTML = `
+        <div style="text-align:center; margin-bottom:20px;">
+            <div style="font-size:40px; margin-bottom:10px;">${s.icon}</div>
+            <h2 style="margin:0; font-size:24px; color:var(--text-main);">${s.name}</h2>
+            <div style="color:var(--muted); margin-top:4px;">${CAT_LABEL[s.cat] || s.cat} · 월 ${s.price.toLocaleString()}원</div>
+            <div style="margin-top:10px;">${statusBadge}</div>
+        </div>
+
+        <div class="card">
+            <div class="section-label">사용 패턴</div>
+            <div class="sub-item" style="border:none; padding:8px 0;">
+                <span class="muted-text">최근 30일 접속</span>
+                <strong style="color:var(--text-main);">${s.usage}회</strong>
+            </div>
+            <div class="sub-item" style="border:none; padding:8px 0;">
+                <span class="muted-text">마지막 사용</span>
+                <strong style="color:var(--text-main);">${s.lastUsed}일 전</strong>
+            </div>
+        </div>
+
+        ${actionCard}
+    `;
+
+    document.getElementById('view-detail').classList.add('active');
+  }
+  
+  // 외부 링크 시뮬레이션 창 열기
+  function openExternal(name) {
+      document.getElementById('external-title').textContent = name;
+      document.getElementById('external-url').innerHTML = 
+        `<svg width="10" height="10" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg> https://www.${name.toLowerCase().replace(' ', '')}.com/account`;
+      
+      document.getElementById('view-external').classList.add('active');
+  }
+  
+  function closeExternal() {
+      document.getElementById('view-external').classList.remove('active');
+  }
+
+  function resolveSubscription(id) {
+      const s = subscriptions.find(x => x.id === id);
+      if(!s) return;
+      
+      // confirm 제거하고 즉시 반영
+      // 데이터 업데이트
+      s.isResolved = true;
+      s.price = 0; // 지출에서 제외
+      s.potentialSaving = 0; // 절약 가능 금액에서도 제외 (이미 실현됨)
+      
+      try {
+          // UI 갱신
+          renderHome();
+          renderList();
+          renderReport();
+          applyGoals(); // 예산 분석 재실행 (에러 방지를 위해 try-catch 내에서)
+      } catch (e) {
+          console.error("UI Update Error:", e);
+      }
+
+      // 상세창 닫기
+      closeDetail();
+
+      // 토스트 메시지 표시
+      showToast('반영 완료! 월 지출이 줄어들었습니다. 💸');
+  }
+
+  function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => {
+          toast.classList.remove('show');
+      }, 3000);
+  }
+
+  function closeDetail() {
+    const detail = document.getElementById('view-detail');
+    detail.classList.remove('active');
+    
+    // 닫힌 후 스크롤을 맨 위로 초기화 (애니메이션 시간 고려하여 딜레이)
+    setTimeout(() => {
+        detail.scrollTop = 0;
+    }, 300);
+  }
+
+  // -----------------------
+  // 리포트 화면
+  // -----------------------
+  function renderReport() {
+    // 해결된 항목 제외
+    const activeSubs = subscriptions.filter(s => !s.isResolved);
+
+    const totalSaving = activeSubs.reduce((sum, s) => sum + s.potentialSaving, 0);
+    document.getElementById('report-total-saving').textContent = totalSaving.toLocaleString() + '원';
+    document.getElementById('report-yearly-saving').textContent = (totalSaving * 12).toLocaleString() + '원';
+
+    // 카테고리별 지출 분석 (신규 추가 로직)
+    const totalSpend = activeSubs.reduce((sum, s) => sum + s.price, 0);
+    const catMap = {};
+    activeSubs.forEach(s => {
+        catMap[s.cat] = (catMap[s.cat] || 0) + s.price;
+    });
+    
+    // 지출액 기준 내림차순 정렬
+    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    
+    let insightMsg = "아직 구독 지출 내역이 충분하지 않습니다.";
+    if (totalSpend > 0 && sortedCats.length > 0) {
+        const topCat = sortedCats[0];
+        const pct = Math.round((topCat[1] / totalSpend) * 100);
+        insightMsg = `이번 달은 <span style="color:var(--accent); font-weight:700;">${CAT_LABEL[topCat[0]] || topCat[0]}</span> 서비스 지출이 전체의 <span style="color:var(--text-main); font-weight:700;">${pct}%</span>로 가장 큽니다.`;
+    } else if (activeSubs.length === 0) {
+        insightMsg = "모든 구독을 정리하셨네요! 대단합니다. 🎉";
+    }
+    
+    const insightEl = document.getElementById('report-cat-insight');
+    if (insightEl) insightEl.innerHTML = insightMsg;
+
+    const wasteList = activeSubs
+        .filter(s => s.potentialSaving > 0)
+        .sort((a,b) => b.potentialSaving - a.potentialSaving)
+        .slice(0,3);
+
+    let wasteHtml = '';
+    if (wasteList.length > 0) {
+        wasteHtml = wasteList.map((s, idx) => `
+            <div class="card" style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+                <div style="font-weight:900; color:var(--danger); font-size:16px;">${idx+1}</div>
+                <div style="flex:1;">
+                    <div style="font-weight:600; color:var(--text-main);">${s.name}</div>
+                    <div style="font-size:12px; color:var(--muted);">월 ${s.potentialSaving.toLocaleString()}원 낭비 중</div>
+                </div>
+                <span class="tag red" style="font-size:11px;">${s.action} 권장</span>
+            </div>
+        `).join('');
+    } else {
+        // 낭비 항목이 없으면 (Empty State)
+        wasteHtml = '<div class="card" style="text-align:center; padding:30px;"><div style="font-size:40px;">✨</div><div style="margin-top:10px; color:var(--text-main);">낭비되는 구독이 없습니다!<br>완벽해요.</div></div>';
+    }
+
+    document.getElementById('report-waste-list').innerHTML = wasteHtml;
+  }
+
+  // 초기 실행
+  renderHome();
+  renderList();
+  renderReport();
+
+</script>
+</body>
+</html>
